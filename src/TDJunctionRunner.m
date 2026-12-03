@@ -16,18 +16,7 @@
 @property (nonatomic, retain) id <TDChannel>outputChannel;
 @end
 
-@interface TDJunctionRunner ()
-@property (nonatomic, retain) NSMutableArray *buffer;
-@end
-
 @implementation TDJunctionRunner
-
-
-- (void)dealloc {
-    self.buffer = nil;
-    [super dealloc];
-}
-
 
 - (void)runWithStartCounter:(TDCounter *)startCounter finishCounter:(TDCounter *)finishCounter {
     NSAssert(self.inputChannel, @"");
@@ -37,7 +26,7 @@
     
     [startCounter await];
     
-    self.buffer = [NSMutableArray array];
+    NSMutableArray *buffer = [NSMutableArray array];
     
     for (;;) {
         id input = [[[self.inputChannel take] retain] autorelease];
@@ -59,7 +48,7 @@
             return;
         }
         
-        [_buffer addObject:output];
+        [buffer addObject:output];
         
         [finishCounter increment];
         
@@ -69,7 +58,7 @@
     }
     
     NSError *err = nil;
-    NSArray *items = [self.worker handleJunctionWithItems:_buffer error:&err];
+    NSArray *items = [self.worker handleJunctionWithItems:buffer error:&err];
 
     if (err) {
         NSLog(@"%@", err);

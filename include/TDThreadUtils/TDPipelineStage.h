@@ -25,7 +25,7 @@ typedef NS_ENUM(NSUInteger, TDPipelineStageType) {
 @interface TDPipelineStage : NSObject
 
 + (TDPipelineStage *)bottleneckStage;
-+ (TDPipelineStage *)junctionStageWithWorkerClass:(Class)cls;
++ (TDPipelineStage *)junctionStageWithWorkerClass:(Class)cls; // a junciton stage can transform the shape of data processed by a pipeline
 + (TDPipelineStage *)pipelineStageWithWorkerClass:(Class)cls workerCount:(NSUInteger)c;
 - (instancetype)initWithWorkerClass:(Class)cls workerCount:(NSUInteger)c;
 
