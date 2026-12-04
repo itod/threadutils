@@ -11,6 +11,8 @@
 #import <TDThreadUtils/TDChannel.h>
 #import <TDThreadUtils/TDCounter.h>
 
+static id sStopSentinel = nil;
+
 @interface TDRunner ()
 @property (nonatomic, retain) id <TDChannel>inputChannel;
 @property (nonatomic, retain) id <TDChannel>outputChannel;
@@ -18,6 +20,19 @@
 @end
 
 @implementation TDRunner
+
++ (void)initialize {
+    if ([TDRunner class] == self) {
+        sStopSentinel = [[NSObject alloc] init];
+    }
+}
+
+
++ (id)stopSentinel {
+    NSAssert(sStopSentinel, @"");
+    return sStopSentinel;
+}
+
 
 + (TDRunner *)runnerWithInputChannel:(id <TDChannel>)ic outputChannel:(id <TDChannel>)oc number:(NSUInteger)i {
     return [[[self alloc] initWithInputChannel:ic outputChannel:oc number:i] autorelease];
@@ -63,6 +78,9 @@
     
     for (;;) {
         id input = [[[_inputChannel take] retain] autorelease];
+        if (input == sStopSentinel) {
+            break;
+        }
         
         NSAssert(_worker, @"");
         

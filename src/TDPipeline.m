@@ -15,6 +15,7 @@
 
 @interface TDPipelineStage ()
 - (void)setUpWithInputChannel:(id <TDChannel>)ic outputChannel:(id <TDChannel>)oc startCounter:(TDCounter *)startCounter finishCounter:(TDCounter *)finishCounter;
+- (void)tearDown;
 @end
 
 @interface TDPipeline ()
@@ -59,29 +60,43 @@
     
     self.launcherProgress = 0.0;
     self.receiverProgress = 0.0;
+    [self sendProgressDidUpdate];
 
     id <TDChannel>ic = [[self newBoundedBuffer] autorelease];
     id <TDChannel>oc = nil;
     
     id <TDChannel>countChannel = [TDBoundedBuffer boundedBufferWithSize:1];
+    TDTrigger *launcherDoneTrigger = [TDTrigger trigger];
     
     [NSThread detachNewThreadWithBlock:^{
-        NSAssert(_launcher, @"");
-        
-        NSArray *items = [_launcher launchWithPipeline:self];
-        NSUInteger count = items.count;
-        [countChannel put:@(count)];
-        
-        NSUInteger i = 0;
-        for (id item in items) {
-            [ic put:item]; // yes ic of first stage is the oc for launcher.
-            self.launcherProgress = (++i / (double)count);
-            [self sendProgressDidUpdate];
+        @autoreleasepool {
+            @try {
+                NSAssert(_launcher, @"");
+                
+                NSArray *items = [_launcher launchWithPipeline:self];
+                NSUInteger count = items.count;
+                [countChannel put:@(count)];
+                
+                NSUInteger i = 0;
+                for (id item in items) {
+                    [ic put:item]; // yes ic of first stage is the oc for launcher.
+                    self.launcherProgress = (++i / (double)count);
+                    [self sendProgressDidUpdate];
+                }
+                //NSLog(@"LAUNCHER DONE!!!");
+            } @finally {
+                [launcherDoneTrigger fire];
+            }
         }
-        //NSLog(@"LAUNCHER DONE!!!");
     }];
     
     NSUInteger count = [[countChannel take] unsignedIntegerValue];
+    if (0 == count) {
+        [launcherDoneTrigger await];
+        [_receiver doneWithPipeline:self];
+        [self sendProgressDidUpdate];
+        return success;
+    }
     [countChannel put:@(count)];
 
     NSAssert(_stages, @"");
@@ -138,25 +153,36 @@
     TDTrigger *receiverDoneTrigger = [TDTrigger trigger];
 
     [NSThread detachNewThreadWithBlock:^{
-        NSAssert(_receiver, @"");
-        
-        NSUInteger count = [[countChannel take] unsignedIntegerValue];
-        
-        NSUInteger i = 0;
-        while (i < count) {
-            id item = [oc take]; // yes oc of last stage is the ic for receiver.
-            [_receiver receiveItem:item withPipeline:self];
-            self.receiverProgress = (++i / (double)count);
-            [self sendProgressDidUpdate];
+        @autoreleasepool {
+            @try {
+                NSAssert(_receiver, @"");
+                
+                NSUInteger count = [[countChannel take] unsignedIntegerValue];
+                
+                NSUInteger i = 0;
+                while (i < count) {
+                    id item = [oc take]; // yes oc of last stage is the ic for receiver.
+                    [_receiver receiveItem:item withPipeline:self];
+                    self.receiverProgress = (++i / (double)count);
+                    [self sendProgressDidUpdate];
+                }
+                
+                [_receiver doneWithPipeline:self];
+                //NSLog(@"RECEIVER DONE!!!");
+            } @finally {
+                [receiverDoneTrigger fire];
+            }
         }
-        
-        [_receiver doneWithPipeline:self];
-        //NSLog(@"RECEIVER DONE!!!");
-        [receiverDoneTrigger fire];
     }];
     
-    // wait until receiver is done
+    // wait until receiver and launcher are done, then cleanly shut down all stage worker threads
     [receiverDoneTrigger await];
+    [launcherDoneTrigger await];
+    
+    for (TDPipelineStage *stage in _stages) {
+        [stage tearDown];
+    }
+    [self sendProgressDidUpdate];
     
     return success;
 }

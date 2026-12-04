@@ -15,5 +15,6 @@
 
 - (id)takeItem;
 - (void)returnItem:(id)obj;
+- (NSArray *)allItems;
 
 @end

@@ -69,6 +69,17 @@
 }
 
 
+- (NSArray *)allItems {
+    NSMutableArray *all = nil;
+    @synchronized(_permits) {
+        all = [NSMutableArray arrayWithCapacity:[_available count] + [_busy count]];
+        [all addObjectsFromArray:_available];
+        [all addObjectsFromArray:[_busy allObjects]];
+    }
+    return all;
+}
+
+
 #pragma mark -
 #pragma mark Private
 

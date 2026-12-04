@@ -14,6 +14,8 @@
 
 @interface TDRunner : NSObject <TDWorkerDelegate>
 
++ (id)stopSentinel;
+
 + (TDRunner *)runnerWithInputChannel:(id <TDChannel>)ic outputChannel:(id <TDChannel>)oc number:(NSUInteger)i;
 - (instancetype)initWithInputChannel:(id <TDChannel>)ic outputChannel:(id <TDChannel>)oc number:(NSUInteger)i;
 
@@ -21,8 +23,8 @@
 
 @property (nonatomic, retain) TDWorker *worker;
 
-@property (nonatomic, assign) CGFloat progress;
-@property (nonatomic, copy) NSString *titleText;
-@property (nonatomic, copy) NSString *infoText;
+@property (assign) CGFloat progress;
+@property (copy) NSString *titleText;
+@property (copy) NSString *infoText;
 
 @end

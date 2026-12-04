@@ -17,10 +17,11 @@
 @interface TDPipelineStage ()
 @property (nonatomic, retain, readwrite) Class workerClass;
 @property (nonatomic, assign, readwrite) NSUInteger workerCount;
-@property (nonatomic, copy, readwrite) NSArray<TDRunner *> *runners;
+@property (copy, readwrite) NSArray<TDRunner *> *runners;
 
-@property (nonatomic, retain, readwrite) id <TDChannel>inputChannel;
-@property (nonatomic, retain, readwrite) id <TDChannel>outputChannel;
+@property (retain, readwrite) id <TDChannel>inputChannel;
+@property (retain, readwrite) id <TDChannel>outputChannel;
+@property (retain) TDCounter *exitCounter;
 @end
 
 @implementation TDPipelineStage
@@ -56,6 +57,9 @@
 
 
 - (void)dealloc {
+    for (TDRunner *runner in self.runners) {
+        [runner removeObserver:self forKeyPath:@"progress"];
+    }
     self.delegate = nil;
     self.workerClass = nil;
     self.runners = nil;
@@ -64,6 +68,7 @@
     self.outputChannel = nil;
     self.startCounter = nil;
     self.finishCounter = nil;
+    self.exitCounter = nil;
     [super dealloc];
 }
 
@@ -95,6 +100,10 @@
     NSAssert(ic, @"");
     NSAssert(oc, @"");
 
+    if (self.runners.count) {
+        [self tearDown];
+    }
+
     self.inputChannel = ic;
     self.outputChannel = oc;
     
@@ -114,16 +123,54 @@
         [runners addObject:runner];
     }
     
+    TDCounter *exitCounter = [TDCounter counterWithValue:runners.count];
+    self.exitCounter = exitCounter;
     self.runners = runners;
 
-    for (TDRunner *runner in _runners) {
+    for (TDRunner *runner in runners) {
         [NSThread detachNewThreadWithBlock:^{
-            [runner runWithStartCounter:startCounter finishCounter:finishCounter];
+            @autoreleasepool {
+                @try {
+                    [runner runWithStartCounter:startCounter finishCounter:finishCounter];
+                } @finally {
+                    [exitCounter increment];
+                }
+            }
         }];
-//        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-//            [runner runWithStartCounter:startCounter finishCounter:finishCounter];
-//        });
     }
+}
+
+
+- (void)tearDown {
+    NSArray<TDRunner *> *runners = [[self.runners retain] autorelease];
+    if (!runners.count) {
+        self.inputChannel = nil;
+        self.outputChannel = nil;
+        self.startCounter = nil;
+        self.finishCounter = nil;
+        self.exitCounter = nil;
+        return;
+    }
+
+    if (!self.isJunction && self.inputChannel) {
+        id sentinel = [TDRunner stopSentinel];
+        for (NSUInteger i = 0; i < runners.count; ++i) {
+            [self.inputChannel put:sentinel];
+        }
+    }
+
+    [self.exitCounter await];
+
+    for (TDRunner *runner in runners) {
+        [runner removeObserver:self forKeyPath:@"progress"];
+    }
+
+    self.runners = nil;
+    self.inputChannel = nil;
+    self.outputChannel = nil;
+    self.startCounter = nil;
+    self.finishCounter = nil;
+    self.exitCounter = nil;
 }
 
 
@@ -131,7 +178,7 @@
 #pragma mark KVO
 
 - (void)observeValueForKeyPath:(NSString *)path ofObject:(id)obj change:(NSDictionary<NSKeyValueChangeKey,id> *)change context:(void *)ctx {
-    NSAssert([_runners containsObject:obj], @"");
+    NSAssert([self.runners containsObject:obj], @"");
     [_delegate pipelineStageProgressDidUpdate:self];
 }
 

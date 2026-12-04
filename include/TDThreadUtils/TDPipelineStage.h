@@ -32,17 +32,17 @@ typedef NS_ENUM(NSUInteger, TDPipelineStageType) {
 @property (nonatomic, retain, readonly) Class workerClass;
 @property (nonatomic, assign, readonly) NSUInteger workerCount;
 
-@property (nonatomic, copy, readonly) NSArray<TDRunner *> *runners;
+@property (copy, readonly) NSArray<TDRunner *> *runners;
 
-@property (nonatomic, retain, readonly) id <TDChannel>inputChannel;
-@property (nonatomic, retain, readonly) id <TDChannel>outputChannel;
+@property (retain, readonly) id <TDChannel>inputChannel;
+@property (retain, readonly) id <TDChannel>outputChannel;
 
 @property (nonatomic, assign) id <TDPipelineStageDelegate>delegate;
 
 @property (nonatomic, assign, readonly) BOOL isBottleneck;
 @property (nonatomic, assign, readonly) BOOL isJunction;
-@property (nonatomic, retain) TDCounter *startCounter;
-@property (nonatomic, retain) TDCounter *finishCounter;
+@property (retain) TDCounter *startCounter;
+@property (retain) TDCounter *finishCounter;
 
 @property (nonatomic, copy, readonly) NSString *title;
 @end

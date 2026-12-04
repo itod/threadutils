@@ -30,6 +30,9 @@
     
     for (;;) {
         id input = [[[self.inputChannel take] retain] autorelease];
+        if (input == [TDRunner stopSentinel]) {
+            return;
+        }
         
         NSAssert(self.worker, @"");
         
