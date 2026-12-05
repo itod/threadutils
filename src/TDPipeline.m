@@ -93,8 +93,12 @@
     NSUInteger count = [[countChannel take] unsignedIntegerValue];
     if (0 == count) {
         [launcherDoneTrigger await];
-        [_receiver doneWithPipeline:self];
-        [self sendProgressDidUpdate];
+        [NSThread detachNewThreadWithBlock:^{
+            @autoreleasepool {
+                [_receiver doneWithPipeline:self];
+                [self sendProgressDidUpdate];
+            }
+        }];
         return success;
     }
     [countChannel put:@(count)];
